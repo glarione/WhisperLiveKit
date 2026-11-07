@@ -198,6 +198,11 @@ class WhisperLiveKitConfig:
     # protocol-specific 30-second timeout and KeepAlive messages.
     session_idle_timeout: float = 60.0
 
+    # GigaAM backend (Russian, batch retranscription with a holdback window).
+    gigaam_model_name: str = "v3_e2e_rnnt"
+    gigaam_longform: bool = False
+    gigaam_device: Optional[str] = None
+
     def __post_init__(self):
         if (
             isinstance(self.max_concurrent_sessions, bool)

@@ -94,6 +94,17 @@ BACKENDS = [
         "devices": ["cpu", "cuda"],
     },
     {
+        "id": "gigaam",
+        "name": "GigaAM v3",
+        "module": "gigaam",
+        "install": "pip install 'whisperlivekit[gigaam]'",
+        "description": "Russian-only Conformer/RNN-T ASR with holdback retranscription",
+        "policy": "localagreement",
+        "streaming": "chunk",
+        "devices": ["cpu", "cuda"],
+        "languages": ["ru"],
+    },
+    {
         "id": "voxtral-mlx",
         "name": "Voxtral MLX",
         "module": "mlx",
@@ -221,6 +232,10 @@ MODEL_CATALOG = [
     # Qwen3 vLLM GPU
     {"name": "qwen3-vllm:1.7b", "family": "qwen3-vllm", "params": "1.7B", "disk": "3.6 GB + aligner", "languages": 12, "quality": "good", "speed": "fast"},
     {"name": "qwen3-vllm:0.6b", "family": "qwen3-vllm", "params": "0.6B", "disk": "1.4 GB + aligner", "languages": 12, "quality": "fair", "speed": "fastest"},
+    # GigaAM (Russian-optimized, downloaded by the gigaam package)
+    {"name": "gigaam:v3_e2e_rnnt", "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fast"},
+    {"name": "gigaam:v3_rnnt",     "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fast"},
+    {"name": "gigaam:v3_ctc",      "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fastest"},
 ]
 
 
@@ -344,6 +359,10 @@ def _model_is_downloaded(model_entry: dict, downloaded: dict) -> bool:
             QWEN3_REPOS.get(size, "") in downloaded
             and QWEN3_ALIGNER_REPO in downloaded
         )
+    elif family == "gigaam":
+        # The gigaam package resolves and caches its own checkpoints, so there
+        # is nothing to verify in the HuggingFace hub cache.
+        return True
     return False
 
 
@@ -360,6 +379,8 @@ def _best_backend_for_model(model_entry: dict) -> str:
         return "qwen3-vllm-metal"
     elif family == "qwen3-vllm":
         return "qwen3-vllm"
+    elif family == "gigaam":
+        return "gigaam"
     elif family == "whisper":
         if is_apple and _module_available("mlx_whisper"):
             return "mlx-whisper"
@@ -480,6 +501,11 @@ def _resolve_pull_target(spec: str):
 
     if backend_part is None and size_part == "funasr":
         # FunASR owns its ModelScope cache; an HF pull would not populate it.
+        return targets
+
+    if backend_part == "gigaam" or size_part.startswith("gigaam"):
+        # The gigaam package downloads its own checkpoints on first load, so
+        # there is no HF repo for the CLI to pull here.
         return targets
 
     # Handle voxtral
@@ -1363,6 +1389,18 @@ def _probe_backend_state(processor) -> dict:
             - getattr(transcription, "_n_committed_words", 0),
             0,
         )
+
+    elif getattr(getattr(transcription, "asr", None), "backend_choice", None) == "gigaam":
+        asr = transcription.asr
+        info["backend_type"] = "gigaam"
+        info["model_name"] = getattr(asr, "model_name", "")
+        info["longform"] = getattr(asr, "longform", False)
+        info["tensor_input"] = getattr(asr, "_tensor_input", None)
+        info["last_committed_time"] = getattr(transcription, "_last_committed_time", 0.0)
+        try:
+            info["buffer_words"] = len(transcription.get_buffer().text.split())
+        except Exception as e:
+            info["buffer_error"] = str(e)
 
     elif hasattr(transcription, "_current_tokens") and hasattr(transcription, "_HOLDBACK_SECONDS"):
         info["backend_type"] = "qwen3-vllm"

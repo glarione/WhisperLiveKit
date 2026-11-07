@@ -252,8 +252,8 @@ def build_parser():
         "--backend",
         type=str,
         default="auto",
-        choices=["auto", "mlx-whisper", "faster-whisper", "whisper", "openai-api", "funasr", "voxtral", "voxtral-mlx", "qwen3-vllm", "qwen3-vllm-metal", "qwen3-streaming", "canary"],
-        help="Select the ASR backend implementation. Use 'funasr' for SenseVoiceSmall through LocalAgreement (zh/yue/en/ja/ko or auto). Use 'qwen3-vllm' for Qwen3-ASR through in-process vLLM with ForcedAligner on GPU. Use 'qwen3-vllm-metal' for Qwen3-ASR through vllm-metal in-process STT on Apple Silicon. Use 'qwen3-streaming' for Qwen3-ASR through plain HF Transformers with a bounded-recompute audio cache (CUDA/MPS/CPU, no vLLM; requires an explicit --language). Use 'canary' for NVIDIA Canary through NeMo on CUDA or CPU with LocalAgreement.",
+        choices=["auto", "mlx-whisper", "faster-whisper", "whisper", "openai-api", "funasr", "gigaam", "voxtral", "voxtral-mlx", "qwen3-vllm", "qwen3-vllm-metal", "qwen3-streaming", "canary"],
+        help="Select the ASR backend implementation. Use 'funasr' for SenseVoiceSmall through LocalAgreement (zh/yue/en/ja/ko or auto). Use 'qwen3-vllm' for Qwen3-ASR through in-process vLLM with ForcedAligner on GPU. Use 'qwen3-vllm-metal' for Qwen3-ASR through vllm-metal in-process STT on Apple Silicon. Use 'qwen3-streaming' for Qwen3-ASR through plain HF Transformers with a bounded-recompute audio cache (CUDA/MPS/CPU, no vLLM; requires an explicit --language). Use 'canary' for NVIDIA Canary through NeMo on CUDA or CPU with LocalAgreement. Use 'gigaam' for GigaAM v3, a Russian-optimized Conformer/RNN-T model on CUDA or CPU.",
     )
     parser.add_argument(
         "--no-vac",
@@ -874,6 +874,34 @@ def build_parser():
         default=0.5,
         dest="canary_lid_min_conf",
         help="Minimum LID confidence (0-1) required to lock the detected language.",
+    )
+
+    # GigaAM backend arguments
+    gigaam_group = parser.add_argument_group(
+        "GigaAM backend arguments (only used with --backend gigaam)"
+    )
+    gigaam_group.add_argument(
+        "--gigaam-model",
+        type=str,
+        default="v3_e2e_rnnt",
+        dest="gigaam_model_name",
+        choices=["v3_e2e_rnnt", "v3_rnnt", "v3_ctc", "v3_ssl", "v2_ctc", "v2_rnnt"],
+        help="GigaAM model to load. Default v3_e2e_rnnt.",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-longform",
+        action="store_true",
+        default=False,
+        dest="gigaam_longform",
+        help="Segment long audio with GigaAM's VAD longform mode (needs pyannote).",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-device",
+        type=str,
+        default=None,
+        choices=["cuda", "cpu"],
+        dest="gigaam_device",
+        help="Device for the GigaAM model. Default: auto.",
     )
 
     translation_group = parser.add_argument_group("Translation backend")

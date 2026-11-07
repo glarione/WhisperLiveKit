@@ -235,6 +235,27 @@ class TranscriptionEngine:
                 from whisperlivekit.warmup import warmup_asr
                 warmup_asr(self.asr, config.warmup_file)
                 logger.info("Using LocalAgreement policy with Canary backend")
+            elif config.backend == "gigaam":
+                from whisperlivekit.gigaam_asr import GigaAMASR
+                # GigaAM transcribes Russian only; fail at startup rather than
+                # serving empty or garbled transcripts for another language.
+                if config.lan not in (None, "auto", "ru"):
+                    raise ValueError(
+                        f"--language {config.lan!r} is not supported by GigaAM, "
+                        "which transcribes Russian only. Use 'ru' or 'auto'."
+                    )
+                self.tokenizer = None
+                self.asr = GigaAMASR(
+                    model_name=config.gigaam_model_name,
+                    longform=config.gigaam_longform,
+                    device=config.gigaam_device,
+                )
+                from whisperlivekit.warmup import warmup_asr
+                warmup_asr(self.asr, config.warmup_file)
+                logger.info(
+                    "Using GigaAM %s backend with batch-retranscription policy",
+                    config.gigaam_model_name,
+                )
             elif config.backend_policy == "simulstreaming":
                 simulstreaming_params = {
                     "disable_fast_encoder": config.disable_fast_encoder,
@@ -327,7 +348,7 @@ class TranscriptionEngine:
                         source_language=config.lan,
                     )
             else:
-                if config.backend in {"qwen3-vllm", "qwen3-vllm-metal", "qwen3-streaming"}:
+                if config.backend in {"qwen3-vllm", "qwen3-vllm-metal", "qwen3-streaming", "gigaam"}:
                     raise ValueError(
                         f"{config.backend} does not support in-process NLLB translation; "
                         "use --translation-backend alignatt with an alignatt-mt-server sidecar."
@@ -490,6 +511,11 @@ def online_factory(args, asr, language=None, context=None):
         if not isinstance(asr, SessionASRProxy):
             asr = SessionASRProxy(asr)
         return FunASROnlineASRProcessor(asr)
+    if backend == "gigaam":
+        # GigaAM ships its own batch-retranscription processor (holdback commit
+        # window); it has no per-session language or decoder context.
+        from whisperlivekit.gigaam_asr import GigaAMOnlineProcessor
+        return GigaAMOnlineProcessor(asr)
     if getattr(args, "backend_policy", None) == "simulstreaming":
         from whisperlivekit.simul_whisper import SimulStreamingOnlineProcessor
         return SimulStreamingOnlineProcessor(asr)

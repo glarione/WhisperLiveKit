@@ -19,6 +19,7 @@ _PROMPT_BACKENDS = frozenset({
 _NON_PROMPT_BACKENDS = frozenset({
     "canary",
     "funasr",
+    "gigaam",
     "qwen3-streaming",
     "qwen3-vllm",
     "qwen3-vllm-metal",

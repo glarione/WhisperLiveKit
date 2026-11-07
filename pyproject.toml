@@ -49,6 +49,8 @@ test = [
 translation = ["nllw"]
 sentence_tokenizer = ["mosestokenizer", "wtpsplit"]
 funasr = ["funasr~=1.4.1"]
+# Russian-only streaming ASR; installed from git, see [tool.uv.sources].
+gigaam = ["gigaam"]
 mlx-whisper = [
     'mlx>=0.11.0; sys_platform == "darwin" and platform_machine == "arm64"',
     'mlx-whisper>=0.4.0; sys_platform == "darwin" and platform_machine == "arm64"',
@@ -183,10 +185,20 @@ conflicts = [
         { extra = "mlx-llm-mt" },
         { extra = "qwen3-vllm-metal" },
     ],
+    # GigaAM pulls torch from git, which fights the pinned torch builds.
+    [
+        { extra = "gigaam" },
+        { extra = "cu129" },
+    ],
+    [
+        { extra = "gigaam" },
+        { extra = "diarization-diart" },
+    ],
 ]
 
 [tool.uv.sources]
 qwen3-asr-causal = { path = "third_party/qwen3-asr-causal", editable = true }
+gigaam = { git = "https://github.com/salute-developers/GigaAM.git" }
 torch = [
     { index = "pytorch-cpu", extra = "cpu", marker = "platform_system != 'Darwin'" },
     { index = "pytorch-cpu", extra = "diarization-diart", marker = "platform_system != 'Darwin'" },
