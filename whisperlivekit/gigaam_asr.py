@@ -181,6 +181,7 @@ class GigaAMASR:
         gigaam, self._torch, load_model = _load_gigaam()
 
         self.logfile = logfile
+        self._gigaam_pkg = gigaam
         self.transcribe_kargs = {}
         self.model_name = kwargs.get("model_name") or DEFAULT_GIGAAM_MODEL
         self.longform = kwargs.get("longform", False)
@@ -564,7 +565,7 @@ class GigaAMASR:
             raise ValueError(
                 f"GigaAM model {self.model_name!r} has no native streaming path"
             )
-        stream_cls = getattr(gigaam, "GigaAMStreaming", None)
+        stream_cls = getattr(getattr(self, "_gigaam_pkg", None), "GigaAMStreaming", None)
         if stream_cls is None:  # older gigaam installs
             from gigaam.streaming import GigaAMStreaming as stream_cls  # type: ignore
         lang = (validate_language(self.model_name, language)

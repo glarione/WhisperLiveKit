@@ -209,3 +209,33 @@ def test_validate_language_normalises_and_rejects():
         validate_language("v4_rnnt", "de")
     with pytest.raises(ValueError):
         validate_language("v3_e2e_rnnt", "en")
+
+
+def test_new_stream_uses_loaded_package(monkeypatch):
+    """Regression: new_stream must resolve GigaAMStreaming from the loaded
+    package handle, not a module-level ``gigaam`` name that was never imported
+    (NameError crashed every session at startup on 2026-12-07)."""
+    import types
+
+    class FakeStreamCls:
+        def __init__(self, model, future_context_ms=None, language=None, word_timestamps=False):
+            self.model = model
+            self.future_context_ms = future_context_ms
+            self.language = language
+            self.word_timestamps = word_timestamps
+
+    fake_pkg = types.SimpleNamespace(GigaAMStreaming=FakeStreamCls)
+    asr = GigaAMASR.__new__(GigaAMASR)
+    asr.model_name = "v4_rnnt"
+    asr.streaming_enabled = True
+    asr.future_context_ms = 320
+    asr.language = "ru"
+    asr.model = object()
+    asr._gigaam_pkg = fake_pkg
+
+    stream = asr.new_stream()
+
+    assert isinstance(stream, FakeStreamCls)
+    assert stream.language == "ru"
+    assert stream.future_context_ms == 320
+    assert stream.word_timestamps is True
