@@ -167,3 +167,27 @@ def test_next_utterance_commits_new_speech():
     tokens = processor._commit_available(flush=True)
 
     assert [t.text.strip() for t in tokens] == ["новое"]
+
+
+def test_no_word_glue_when_buffer_starts_mid_utterance():
+    """A token that starts the re-transcription must still carry a space.
+
+    Regression for the "какбудто" glue: tokens are joined by clients with "",
+    so only the very first token of the whole stream may be bare — not the
+    first token of every buffer window.
+    """
+    asr = MockGigaAM([_word("привет", 0.0, 1.0)])
+    processor = GigaAMOnlineProcessor(asr)
+    processor.insert_audio_chunk(_audio(1.0), 1.0)
+    first = processor._commit_available(flush=True)
+    assert [t.text for t in first] == ["привет"]
+
+    # Trim/boundary: the next pass starts with a brand-new word.
+    # (Model timestamps are buffer-relative; the previous buffer was trimmed.)
+    asr.aligned_words = [_word("мир", 0.0, 1.0)]
+    processor.audio_buffer = _audio(1.0)
+    processor._buffer_time_offset = 1.0
+    processor._committed_words = []
+    second = processor._commit_available(flush=True)
+
+    assert [t.text for t in second] == [" мир"]

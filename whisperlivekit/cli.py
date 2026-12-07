@@ -236,6 +236,10 @@ MODEL_CATALOG = [
     {"name": "gigaam:v3_e2e_rnnt", "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fast"},
     {"name": "gigaam:v3_rnnt",     "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fast"},
     {"name": "gigaam:v3_ctc",      "family": "gigaam", "params": "240M", "disk": "1.0 GB", "languages": 1, "quality": "great", "speed": "fastest"},
+    # GigaAM v4 / multilingual_v2 (Nov 2026): Zapformer, native streaming
+    {"name": "gigaam:v4_rnnt",     "family": "gigaam", "params": "238M", "disk": "0.5 GB", "languages": 2,  "quality": "best",  "speed": "fast"},
+    {"name": "gigaam:v4_ctc",      "family": "gigaam", "params": "234M", "disk": "0.5 GB", "languages": 2,  "quality": "great", "speed": "fastest"},
+    {"name": "gigaam:multilingual_v2_rnnt", "family": "gigaam", "params": "774M", "disk": "1.6 GB", "languages": 21, "quality": "best", "speed": "medium"},
 ]
 
 

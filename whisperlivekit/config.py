@@ -198,10 +198,20 @@ class WhisperLiveKitConfig:
     # protocol-specific 30-second timeout and KeepAlive messages.
     session_idle_timeout: float = 60.0
 
-    # GigaAM backend (Russian, batch retranscription with a holdback window).
+    # GigaAM backend (Russian / multilingual; native streaming for v4 and
+    # multilingual_v2, batch retranscription for v1–v3).
     gigaam_model_name: str = "v3_e2e_rnnt"
     gigaam_longform: bool = False
     gigaam_device: Optional[str] = None
+    # Dual-head checkpoints (v4_rnnt, multilingual_v2_rnnt): "e2e" (punctuated,
+    # normalized) or "raw".
+    gigaam_head: str = "e2e"
+    # Language code for multilingual checkpoints; None = server --language.
+    gigaam_language: Optional[str] = None
+    # Native streaming look-ahead: 160 (lowest latency) / 320 / 640 (best WER).
+    gigaam_future_context_ms: int = 320
+    # None = auto (enabled when the checkpoint supports streaming).
+    gigaam_streaming: Optional[bool] = None
 
     def __post_init__(self):
         if (

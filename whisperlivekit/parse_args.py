@@ -885,8 +885,16 @@ def build_parser():
         type=str,
         default="v3_e2e_rnnt",
         dest="gigaam_model_name",
-        choices=["v3_e2e_rnnt", "v3_rnnt", "v3_ctc", "v3_ssl", "v2_ctc", "v2_rnnt"],
-        help="GigaAM model to load. Default v3_e2e_rnnt.",
+        choices=[
+            "v3_e2e_rnnt", "v3_e2e_ctc", "v3_rnnt", "v3_ctc", "v3_ssl",
+            "v2_ctc", "v2_rnnt",
+            "v4_rnnt", "v4_ctc", "v4_ssl",
+            "multilingual_v2_rnnt", "multilingual_v2_ssl",
+            "multilingual_ctc", "multilingual_large_ctc",
+            "vad",
+        ],
+        help="GigaAM model to load. Default v3_e2e_rnnt. v4_rnnt and "
+        "multilingual_v2_rnnt support native streaming (160/320/640 ms).",
     )
     gigaam_group.add_argument(
         "--gigaam-longform",
@@ -902,6 +910,42 @@ def build_parser():
         choices=["cuda", "cpu"],
         dest="gigaam_device",
         help="Device for the GigaAM model. Default: auto.",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-head",
+        type=str,
+        default="e2e",
+        choices=["e2e", "raw"],
+        dest="gigaam_head",
+        help="Decoder head for dual-head checkpoints (v4_rnnt, "
+        "multilingual_v2_rnnt): 'e2e' adds punctuation/normalization, 'raw' "
+        "returns unprocessed text. Default e2e.",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-language",
+        type=str,
+        default=None,
+        dest="gigaam_language",
+        help="Language conditioning for multilingual_v2 checkpoints "
+        "(ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, "
+        "nl, pl, pt, tt, or 'auto'). Default: server --language.",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-future-context-ms",
+        type=int,
+        default=320,
+        choices=[160, 320, 640],
+        dest="gigaam_future_context_ms",
+        help="Native streaming look-ahead: 160 (lowest latency), 320, or 640 "
+        "(best WER). Default 320.",
+    )
+    gigaam_group.add_argument(
+        "--gigaam-streaming",
+        action=BooleanOptionalAction,
+        default=None,
+        dest="gigaam_streaming",
+        help="Force native streaming on/off. Default: auto (on for models "
+        "whose checkpoint supports it: v4_rnnt, multilingual_v2_rnnt).",
     )
 
     translation_group = parser.add_argument_group("Translation backend")

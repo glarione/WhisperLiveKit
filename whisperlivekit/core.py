@@ -236,25 +236,39 @@ class TranscriptionEngine:
                 warmup_asr(self.asr, config.warmup_file)
                 logger.info("Using LocalAgreement policy with Canary backend")
             elif config.backend == "gigaam":
-                from whisperlivekit.gigaam_asr import GigaAMASR
-                # GigaAM transcribes Russian only; fail at startup rather than
-                # serving empty or garbled transcripts for another language.
-                if config.lan not in (None, "auto", "ru"):
+                from whisperlivekit.gigaam_asr import GigaAMASR, supported_languages
+
+                # Language support is model-specific now: v3 is Russian-only,
+                # v4 is ru+en, multilingual_v2 covers 21 languages. Fail at
+                # startup rather than serving garbled transcripts later.
+                gigaam_languages = supported_languages(config.gigaam_model_name)
+                effective_language = config.gigaam_language or config.lan
+                if effective_language not in (None, "auto") and effective_language not in gigaam_languages:
                     raise ValueError(
-                        f"--language {config.lan!r} is not supported by GigaAM, "
-                        "which transcribes Russian only. Use 'ru' or 'auto'."
+                        f"--language {config.lan!r} is not supported by GigaAM "
+                        f"model {config.gigaam_model_name!r}; supported: "
+                        f"{', '.join(sorted(gigaam_languages))} (or 'auto')."
                     )
                 self.tokenizer = None
                 self.asr = GigaAMASR(
                     model_name=config.gigaam_model_name,
                     longform=config.gigaam_longform,
                     device=config.gigaam_device,
+                    head=config.gigaam_head,
+                    language=effective_language,
+                    future_context_ms=config.gigaam_future_context_ms,
+                    streaming=config.gigaam_streaming,
                 )
                 from whisperlivekit.warmup import warmup_asr
                 warmup_asr(self.asr, config.warmup_file)
                 logger.info(
-                    "Using GigaAM %s backend with batch-retranscription policy",
+                    "Using GigaAM %s backend with %s",
                     config.gigaam_model_name,
+                    (
+                        f"native streaming ({self.asr.future_context_ms} ms future context)"
+                        if getattr(self.asr, "streaming_enabled", False)
+                        else "batch-retranscription policy"
+                    ),
                 )
             elif config.backend_policy == "simulstreaming":
                 simulstreaming_params = {
@@ -512,9 +526,16 @@ def online_factory(args, asr, language=None, context=None):
             asr = SessionASRProxy(asr)
         return FunASROnlineASRProcessor(asr)
     if backend == "gigaam":
-        # GigaAM ships its own batch-retranscription processor (holdback commit
-        # window); it has no per-session language or decoder context.
-        from whisperlivekit.gigaam_asr import GigaAMOnlineProcessor
+        # Native-streaming checkpoints (v4 / multilingual_v2) keep decoder
+        # state per session; v1–v3 fall back to buffer retranscription. A
+        # per-session language override only makes sense for the streaming
+        # path (multilingual models), where it is applied to the stream.
+        from whisperlivekit.gigaam_asr import (
+            GigaAMOnlineProcessor,
+            GigaAMStreamingOnlineProcessor,
+        )
+        if getattr(asr, "streaming_enabled", False):
+            return GigaAMStreamingOnlineProcessor(asr, language=language)
         return GigaAMOnlineProcessor(asr)
     if getattr(args, "backend_policy", None) == "simulstreaming":
         from whisperlivekit.simul_whisper import SimulStreamingOnlineProcessor
